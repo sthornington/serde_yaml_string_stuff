@@ -1,5 +1,5 @@
-use serde::Deserialize;
-use std::collections::HashMap;
+use fyaml::Document;
+use std::str::FromStr;
 
 const INPUT: &str = "\
 records:
@@ -7,23 +7,19 @@ records:
     value: 5E6
 ";
 
-#[derive(Debug, Deserialize)]
-struct Document {
-    records: HashMap<String, Record>,
+fn main() {
+    let document = Document::parse_str(INPUT).expect("valid YAML");
+    let path = "/records/example/value";
+
+    let text: String = value_at(&document, path).expect("value is a string");
+    let number: f64 = value_at(&document, path).expect("value is a number");
+
+    println!("String: {text:?}");
+    println!("f64: {number}");
 }
 
-#[derive(Debug, Deserialize)]
-struct Record {
-    value: String,
-}
-
-fn main() -> Result<(), serde_saphyr::Error> {
-    let document: Document = serde_saphyr::from_str(INPUT)?;
-    let value: String = document.records["example"].value.clone();
-
-    println!("{value}");
-
-    Ok(())
+fn value_at<T: FromStr>(document: &Document, path: &str) -> Option<T> {
+    document.at_path(path)?.scalar_str().ok()?.parse().ok()
 }
 
 #[cfg(test)]
@@ -31,10 +27,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extracts_an_unquoted_number_like_value_as_a_string() {
-        let document: Document = serde_saphyr::from_str(INPUT).unwrap();
-        let value: String = document.records["example"].value.clone();
+    fn extraction_type_is_chosen_at_the_call_site() {
+        let document = Document::parse_str(INPUT).unwrap();
+        let path = "/records/example/value";
 
-        assert_eq!(value, "5E6");
+        let text: String = value_at(&document, path).unwrap();
+        let number: f64 = value_at(&document, path).unwrap();
+
+        assert_eq!(text, "5E6");
+        assert_eq!(number, 5_000_000.0);
     }
 }
