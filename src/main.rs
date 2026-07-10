@@ -1,25 +1,28 @@
-use fyaml::Document;
+use fyaml::{Document, ValueRef};
 use std::str::FromStr;
 
 const INPUT: &str = "\
 records:
-  example:
-    value: 5E6
+  - value: 5E6
+  - value: 7E8
+  - value: 9E10
 ";
 
 fn main() {
     let document = Document::parse_str(INPUT).expect("valid YAML");
-    let path = "/records/example/value";
+    let records = document
+        .root_value()
+        .and_then(|root| root.at_path("/records"))
+        .expect("records is a sequence");
 
-    let text: String = value_at(&document, path).expect("value is a string");
-    let number: f64 = value_at(&document, path).expect("value is a number");
-
-    println!("String: {text:?}");
-    println!("f64: {number}");
+    for record in records.seq_iter() {
+        let value: String = value_at(record, "/value").expect("value is a string");
+        println!("{value:?}");
+    }
 }
 
-fn value_at<T: FromStr>(document: &Document, path: &str) -> Option<T> {
-    document.at_path(path)?.scalar_str().ok()?.parse().ok()
+fn value_at<T: FromStr>(cursor: ValueRef<'_>, path: &str) -> Option<T> {
+    cursor.at_path(path)?.as_str()?.parse().ok()
 }
 
 #[cfg(test)]
@@ -27,14 +30,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extraction_type_is_chosen_at_the_call_site() {
+    fn iterates_over_records_and_extracts_each_value_as_a_string() {
         let document = Document::parse_str(INPUT).unwrap();
-        let path = "/records/example/value";
+        let records = document.root_value().unwrap().at_path("/records").unwrap();
 
-        let text: String = value_at(&document, path).unwrap();
-        let number: f64 = value_at(&document, path).unwrap();
+        let strings: Vec<String> = records
+            .seq_iter()
+            .map(|record| value_at(record, "/value").unwrap())
+            .collect();
+        let numbers: Vec<f64> = records
+            .seq_iter()
+            .map(|record| value_at(record, "/value").unwrap())
+            .collect();
 
-        assert_eq!(text, "5E6");
-        assert_eq!(number, 5_000_000.0);
+        assert_eq!(strings, ["5E6", "7E8", "9E10"]);
+        assert_eq!(numbers, [5e6, 7e8, 9e10]);
     }
 }
