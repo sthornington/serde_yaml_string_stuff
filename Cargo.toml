@@ -5,5 +5,4 @@ edition = "2024"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_norway = "0.9.42"
-serde_yaml = "0.9"
+serde-saphyr = "0.0.29"
